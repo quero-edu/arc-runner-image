@@ -74,4 +74,10 @@ RUN echo 'Defaults secure_path="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bi
 COPY --chmod=0755 chrome-no-sandbox /usr/local/bin/chrome-no-sandbox
 ENV CHROME_PATH=/usr/local/bin/chrome-no-sandbox
 
+# The base image runs `chmod 777 /home/runner`. Tools that refuse a group or
+# world-writable home abort there: RubyInline (pulled in by fuzzy-string-match
+# in quero_bolsa) killed whole rspec processes with "/home/runner is insecure
+# (40777)". The runner process runs as `runner`, the owner, so 0755 is enough.
+RUN chmod 0755 /home/runner
+
 USER runner
