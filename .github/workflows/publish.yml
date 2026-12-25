@@ -60,6 +60,8 @@ jobs:
             g++ --version > /dev/null
             ls "$RUNNER_TOOL_CACHE"/node/*/x64.complete > /dev/null
             "$RUNNER_TOOL_CACHE"/node/*/x64/bin/node --version
+            "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-*/*/chrome-headless-shell --no-sandbox --dump-dom "data:text/html,<p>ok</p>" | grep -q "<p>ok</p>"
+            test -w "$PLAYWRIGHT_BROWSERS_PATH"
           '
 
       - name: Tag metadata
