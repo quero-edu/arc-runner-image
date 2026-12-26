@@ -19,6 +19,7 @@ is defined in `quero-edu/infra-global-k8s`,
 | Docker Compose CLI plugin (`docker compose`), pinned with its SHA-256 | `ubuntu-latest` ships it and workflows that bring up services with `docker compose` (`montilla`) expect it. The official image only has the docker CLI and buildx. It talks to the dind sidecar of the `arc-prod-nv-dind` scale set. |
 | `zstd` | `@actions/cache` (used by `setup-node`, `actions/cache` and others) compresses with zstd when it exists and falls back to gzip otherwise, and the compression method is part of the cache version. Without it the caches saved by `ubuntu-latest` never restored here: in `arcadia`, `pnpm install` took 143 s against 32 s on the hosted runner. |
 | Node.js 22 in `/opt/hostedtoolcache` (`RUNNER_TOOL_CACHE`) | `ubuntu-latest` has Node in its tool cache, so `actions/setup-node` finds it instantly; here it downloaded Node on every job (~30 s). Any `node-version` that matches the cached one (`'22'`, `22.x`) resolves locally; an exact pin to another version still downloads. Bump `NODE_VERSION`/`NODE_SHA256` (from `SHASUMS256.txt`) to update. |
+| Playwright's Chromium and its system packages in `/opt/ms-playwright` (`PLAYWRIGHT_BROWSERS_PATH`) | `playwright install --with-deps chromium` downloaded about 390 MB through the NAT gateway in every job. It finds the browser here when the project resolves the version in `ARG PLAYWRIGHT_VERSION`; any other version still downloads its own build. |
 | `build-essential` (`make`, `gcc`, `g++`) | `ubuntu-latest` ships it, and native npm modules without prebuilt binaries compile on install. In `montilla`, `better-sqlite3` 13 runs `node-gyp rebuild` directly and `pnpm install` failed with `not found: make`. |
 | `/home/runner` with mode `0755` | The official image sets it to `0777`. RubyInline (used by `fuzzy-string-match` in `quero_bolsa`) refuses a group or world-writable home and aborted whole rspec processes with `/home/runner is insecure (40777)`. The runner runs as `runner`, the owner, so it still writes there. |
 | `secure_path` in `/etc/sudoers` | The official image replaces `/etc/sudoers` with a single `NOPASSWD` line. Without `secure_path`, `sudo <cmd>` fails with `command not found` when the caller passes an environment without `PATH`, which `browser-actions/setup-chrome` does for `apt-get`. |
@@ -52,6 +53,12 @@ what makes the pin immutable.
 
 The image is rebuilt every Monday to pick up Chrome and Ubuntu security
 updates. Pull requests build and smoke-test the image without pushing.
+
+## Updating Playwright
+
+Keep `ARG PLAYWRIGHT_VERSION` equal to the version in the lockfile of the
+projects that use it (`qeevo-pay` today). When they differ nothing breaks, but
+every job goes back to downloading the browser.
 
 ## Updating the runner and Compose versions
 

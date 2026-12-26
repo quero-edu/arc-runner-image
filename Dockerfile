@@ -6,6 +6,7 @@ ARG COMPOSE_VERSION=v5.7.0
 ARG COMPOSE_SHA256=7758048ad38e580f22559603312874fec8bb638d021a9e64182385fc17cc12a2
 ARG NODE_VERSION=22.23.5
 ARG NODE_SHA256=c54118104acc524633b5abe106bbf44a53126ec8b4e5fa105cb92b5d7de8a1a1
+ARG PLAYWRIGHT_VERSION=1.62.1
 
 USER root
 
@@ -60,6 +61,18 @@ RUN install -d -o runner -g runner "${RUNNER_TOOL_CACHE}" "${RUNNER_TOOL_CACHE}/
     && rm /tmp/node.tar.gz \
     && touch "${RUNNER_TOOL_CACHE}/node/${NODE_VERSION}/x64.complete" \
     && chown -R runner:runner "${RUNNER_TOOL_CACHE}/node"
+
+# Playwright's Chromium and its system packages. `playwright install --with-deps
+# chromium` downloaded ~375 MB through the NAT gateway in every job (qeevo-pay).
+# With PLAYWRIGHT_BROWSERS_PATH set, that command finds the browser here when the
+# project resolves this same Playwright version; any other version still downloads
+# its own build, so the directory belongs to `runner`.
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
+RUN export PATH="${RUNNER_TOOL_CACHE}/node/${NODE_VERSION}/x64/bin:${PATH}" HOME=/tmp/playwright-home \
+    && npm install --prefix /tmp/playwright --no-audit --no-fund "playwright-core@${PLAYWRIGHT_VERSION}" \
+    && /tmp/playwright/node_modules/.bin/playwright-core install --with-deps chromium \
+    && chown -R runner:runner "${PLAYWRIGHT_BROWSERS_PATH}" \
+    && rm -rf /tmp/playwright /tmp/playwright-home /tmp/node-compile-cache /var/lib/apt/lists/*
 
 # The base image replaces /etc/sudoers without a secure_path, so `sudo <cmd>`
 # fails with "command not found" whenever the caller passes an environment
